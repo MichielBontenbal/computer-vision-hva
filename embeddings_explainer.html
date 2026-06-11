@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Embeddings for Images — An Explainer</title>
+
+  <!-- CodeMirror 5 (syntax-highlighted Python editor) -->
+  <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.css"
+    crossorigin="anonymous" />
+
+  <style>
+    /* Aptos is available on Windows 11 / Office 2024+; fall back gracefully */
+    @import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@300;400;600;700&display=swap');
+
+    :root {
+      --navy:    #1a2e4a;
+      --blue:    #1e5fa8;
+      --mid:     #2c7bb6;
+      --light:   #e8f1f8;
+      --accent:  #d4e6f5;
+      --border:  #c0d8ed;
+      --code-bg: #f4f7fa;
+      --white:   #ffffff;
+      --green:   #2da44e;
+      --green-h: #218838;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Aptos', 'Nunito Sans', 'Segoe UI', system-ui, sans-serif;
+      background: var(--white);
+      color: var(--navy);
+      line-height: 1.7;
+      font-size: 16px;
+    }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    header {
+      background: var(--navy);
+      color: var(--white);
+      padding: 56px 48px 48px;
+      max-width: 900px;
+      margin: 0 auto 0;
+    }
+    header .label {
+      font-size: 0.78rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      opacity: 0.65;
+      margin-bottom: 12px;
+    }
+    header h1 {
+      font-size: 2.4rem;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 14px;
+    }
+    header p {
+      font-size: 1.05rem;
+      opacity: 0.8;
+      max-width: 580px;
+    }
+
+    /* ── Page wrapper ────────────────────────────────────────── */
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 48px 80px;
+    }
+
+    /* ── Section ─────────────────────────────────────────────── */
+    section { margin-top: 60px; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .section-number {
+      flex-shrink: 0;
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: var(--white);
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    h2 { font-size: 1.5rem; font-weight: 700; color: var(--navy); }
+
+    p { margin-bottom: 14px; }
+    p:last-child { margin-bottom: 0; }
+
+    /* ── Figure / image ──────────────────────────────────────── */
+    figure { margin: 28px 0; text-align: center; }
+    figure img {
+      max-width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto;
+    }
+    figcaption {
+      font-size: 0.82rem;
+      color: #5a7898;
+      margin-top: 8px;
+      font-style: italic;
+    }
+
+    /* ── Two-column image row ────────────────────────────────── */
+    .img-row { display: flex; gap: 20px; margin: 28px 0; align-items: flex-start; }
+    .img-row figure { flex: 1; margin: 0; }
+
+    /* ── Info box ────────────────────────────────────────────── */
+    .box {
+      background: var(--light);
+      border-left: 4px solid var(--blue);
+      border-radius: 0 8px 8px 0;
+      padding: 18px 22px;
+      margin: 24px 0;
+    }
+    .box strong { color: var(--blue); }
+
+    /* ── Formula ─────────────────────────────────────────────── */
+    .formula {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 24px;
+      font-family: 'Courier New', monospace;
+      font-size: 1.05rem;
+      color: var(--navy);
+      margin: 20px 0;
+      text-align: center;
+    }
+
+    /* ── Step list ───────────────────────────────────────────── */
+    .steps { counter-reset: step; list-style: none; margin: 20px 0; }
+    .steps li {
+      counter-increment: step;
+      display: flex; gap: 16px; align-items: flex-start; margin-bottom: 16px;
+    }
+    .steps li::before {
+      content: counter(step);
+      flex-shrink: 0;
+      width: 28px; height: 28px;
+      background: var(--accent);
+      border: 2px solid var(--blue);
+      color: var(--blue);
+      font-weight: 700; font-size: 0.85rem; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin-top: 2px;
+    }
+
+    /* ── Tag pills ───────────────────────────────────────────── */
+    .pill-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+    .pill {
+      background: var(--accent);
+      color: var(--navy);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 0.88rem; font-weight: 600;
+    }
+
+    /* ── Vector illustration (pure CSS) ─────────────────────── */
+    .vector-box {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; flex-wrap: wrap; margin: 20px 0;
+    }
+    .vector-label { font-size: 0.9rem; color: #5a7898; font-weight: 600; white-space: nowrap; }
+    .vector-bracket { font-size: 2rem; color: var(--blue); line-height: 1; }
+    .vector-values { display: flex; gap: 6px; }
+    .vector-val {
+      background: var(--light); border: 1px solid var(--border); border-radius: 4px;
+      padding: 4px 8px; font-family: monospace; font-size: 0.85rem; color: var(--navy);
+    }
+    .vector-val.hi { background: #b8d8f0; }
+    .vector-val.lo { background: #ddeef8; }
+
+    /* ── Divider ─────────────────────────────────────────────── */
+    hr { border: none; border-top: 1px solid var(--border); margin: 48px 0 0; }
+
+    /* ── Footer ──────────────────────────────────────────────── */
+    footer {
+      max-width: 900px; margin: 0 auto; padding: 24px 48px 48px;
+      font-size: 0.82rem; color: #7a96b2;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       LIVE EDITOR COMPONENT
+       ════════════════════════════════════════════════════════════ */
+
+    .editor-wrap {
+      margin: 32px 0;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--green);
+      border-radius: 0 10px 10px 0;
+      overflow: hidden;
+    }
+
+    .editor-header {
+      background: #f0f7f1;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--navy);
+      border-bottom: 1px solid var(--border);
+    }
+    .editor-header .badge {
+      background: var(--green);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .editor-hint {
+      padding: 7px 16px;
+      font-size: 0.82rem;
+      color: #5a7898;
+      background: #f8fafb;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .editor-body {
+      display: flex;
+      min-height: 200px;
+    }
+
+    .editor-left {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    /* Override CodeMirror default border/font */
+    .CodeMirror {
+      flex: 1;
+      font-family: 'Courier New', Courier, monospace !important;
+      font-size: 13.5px !important;
+      line-height: 1.55 !important;
+      height: auto !important;
+      border: none !important;
+      border-radius: 0 !important;
+    }
+    .CodeMirror-scroll { min-height: 160px; }
+
+    .editor-run-row {
+      padding: 6px 10px;
+      background: #f8fafb;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .run-btn {
+      background: var(--green);
+      color: #fff;
+      border: none;
+      padding: 6px 18px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: background 0.15s;
+    }
+    .run-btn:hover:not(:disabled) { background: var(--green-h); }
+    .run-btn:disabled { background: #7eac90; cursor: wait; }
+
+    .run-status {
+      font-size: 0.78rem;
+      color: #7a96b2;
+      font-style: italic;
+    }
+
+    .editor-output {
+      flex: 0 0 42%;
+      background: #12202f;
+      color: #c9dff0;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      padding: 14px 16px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 200px;
+    }
+    .editor-output .out-placeholder {
+      color: #3a607a;
+      font-style: italic;
+    }
+    .editor-output .out-err { color: #ff8080; }
+    .editor-output .out-fig { margin-top: 8px; }
+    .editor-output .out-fig img {
+      max-width: 100%;
+      border-radius: 4px;
+      display: block;
+    }
+
+    /* Responsive: stack on narrow screens */
+    @media (max-width: 620px) {
+      main { padding: 0 20px 60px; }
+      header { padding: 36px 20px 30px; }
+      .editor-body { flex-direction: column; }
+      .editor-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .editor-output { flex: none; min-height: 120px; }
+    }
+  </style>
+
+  <!-- Pre-computed CLIP embeddings (25 images × 512 dims) -->
+  <script src="embeddings_data.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="label">Master Applied AI &nbsp;·&nbsp; Hogeschool van Amsterdam</div>
+  <h1>Embeddings for Images</h1>
+  <p>A visual explainer with live Python exercises: from pixels to vectors, from similarity to search.</p>
+</header>
+
+<main>
+
+  <!-- ── 1. What is an embedding? ──────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">1</div>
+      <h2>What is an embedding?</h2>
+    </div>
+
+    <p>
+      An <strong>embedding</strong> is a compact numerical representation of data — an image, a word,
+      a sentence — expressed as a list of floating-point numbers called a <em>vector</em>.
+      The key property is that <strong>semantically similar things end up close together</strong>
+      in that vector space.
+    </p>
+
+    <div class="vector-box">
+      <span class="vector-label">🐈 cat image</span>
+      <span class="vector-bracket">→</span>
+      <span class="vector-bracket">[</span>
+      <div class="vector-values">
+        <span class="vector-val hi">0.34</span>
+        <span class="vector-val">2.35</span>
+        <span class="vector-val lo">8.34</span>
+        <span class="vector-val">1.07</span>
+        <span class="vector-val hi">0.92</span>
+        <span class="vector-val">…</span>
+      </div>
+      <span class="vector-bracket">]</span>
+      <span class="vector-label">512 dimensions</span>
+    </div>
+
+    <figure>
+      <img src="pptx_images/slide_09_img_01.png"
+           alt="3-D latent space: chicken, wolf, dog, cat on one side; banana, apple on the other"
+           style="max-width:520px;" />
+      <figcaption>
+        Items with related meaning cluster together in the high-dimensional latent space.
+        Animals are near animals; fruits near fruits.
+      </figcaption>
+    </figure>
+
+    <div class="box">
+      <strong>Latent space</strong> is the term for this abstract vector space.
+      "Latent" means <em>hidden</em> — the meaningful structure is not visible in the raw pixel data,
+      but the encoder model learns to reveal it.
+    </div>
+  </section>
+
+  <!-- ── 2. From image to vector ───────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">2</div>
+      <h2>From image to vector</h2>
+    </div>
+
+    <p>
+      An <strong>encoder model</strong> takes an image as input and produces a fixed-length
+      embedding vector as output. This vector captures the <em>essence</em> of the image —
+      its content, style and semantics — in a compact, numerical form.
+    </p>
+
+    <div class="img-row">
+      <figure>
+        <img src="pptx_images/slide_06_img_01.png"
+             alt="Eiffel Tower photograph"
+             style="max-height: 280px; width: auto;" />
+        <figcaption>Raw image input</figcaption>
+      </figure>
+      <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; flex-shrink:0;">
+        <span style="font-size:2rem; color:var(--blue);">→</span>
+        <span style="font-size:0.82rem; color:#5a7898; text-align:center;">Encoder<br/>model</span>
+        <span style="font-size:2rem; color:var(--blue);">→</span>
+      </div>
+      <div style="display:flex; flex-direction:column; justify-content:center; flex:1;">
+        <div class="formula" style="text-align:left; font-size:0.88rem;">
+          [0.12, −0.88, 1.34, 0.07,<br/>
+          &nbsp;2.51, −0.33, 0.94, …<br/>
+          &nbsp;<em>512 values total</em>]
+        </div>
+        <figcaption style="text-align:center; font-size:0.82rem; font-style:italic; color:#5a7898; margin-top:8px;">Embedding vector</figcaption>
+      </div>
+    </div>
+
+    <p>
+      The encoder is trained on millions of images so that its output vectors are
+      <em>meaningful</em>: two photos of the Eiffel Tower will produce very similar vectors,
+      while a photo of a cat and a photo of a banana will be far apart.
+    </p>
+  </section>
+
+  <!-- ── 3. Cosine similarity ───────────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">3</div>
+      <h2>Measuring similarity: cosine similarity</h2>
+    </div>
+
+    <p>
+      Once we have two embedding vectors <strong>A</strong> and <strong>B</strong>, we measure
+      how similar they are using <em>cosine similarity</em> — the cosine of the angle between
+      the two vectors in the high-dimensional space.
+    </p>
+
+    <div class="formula">
+      cos(θ) = (A · B) / (‖A‖ · ‖B‖)
+    </div>
+
+    <div class="box">
+      <strong>Interpretation:</strong>
+      A score of <strong>1.0</strong> means the vectors point in exactly the same direction
+      (identical content). A score near <strong>0</strong> means they are unrelated.
+      In image search, scores above ~0.85 typically indicate visually similar images.
+    </div>
+
+    <p>
+      Cosine similarity measures <em>direction</em>, not magnitude — so it is robust to
+      differences in image brightness or contrast that would shift all values uniformly.
+    </p>
+
+    <ol class="steps">
+      <li>Encode both images with the same encoder model to get vectors A and B.</li>
+      <li>Compute the dot product A · B.</li>
+      <li>Divide by the product of the vector magnitudes (norms).</li>
+      <li>The result is a number between −1 and 1 (in practice 0–1 for image embeddings).</li>
+    </ol>
+
+    <!-- EXERCISE A -->
+    <div class="editor-wrap" id="editor-cosine">
+      <div class="editor-header">
+        <span class="badge">Exercise 1</span>
+        Implement cosine similarity from scratch
+      </div>
+      <div class="editor-hint">
+        Complete the function, then change the vectors to get cos = 1.0 and cos = 0.0.
+        Click <strong>▶ Run</strong> to execute — Python runs in your browser (no server needed).
+      </div>
+      <div class="editor-body">
+        <div class="editor-left">
+          <textarea class="editor-ta" id="ta-cosine">def cosine_similarity(a, b):
+    dot_product = sum(x * y for x, y in zip(a, b))
+    magnitude_a = sum(x ** 2 for x in a) ** 0.5
+    magnitude_b = sum(x ** 2 for x in b) ** 0.5
+    return dot_product / (magnitude_a * magnitude_b)
+
+# Default: two 2D vectors at a small angle
+a = (4, 3)
+b = (3, 4)
+print(f"cos_sim(a, b) = {cosine_similarity(a, b):.4f}")
+
+# Challenge 1: make cosine similarity = 1.0
+# (Hint: same direction)
+a1 = (3, 4)
+b1 = (3, 4)
+print(f"cos = 1 example: {cosine_similarity(a1, b1):.4f}")
+
+# Challenge 2: make cosine similarity = 0.0
+# (Hint: perpendicular vectors)
+a2 = (1, 0)
+b2 = (0, 1)
+print(f"cos = 0 example: {cosine_similarity(a2, b2):.4f}")</textarea>
+          <div class="editor-run-row">
+            <button class="run-btn" onclick="runEditor('cosine')">▶ Run</button>
+            <span class="run-status" id="status-cosine"></span>
+          </div>
+        </div>
+        <div class="editor-output" id="out-cosine">
+          <span class="out-placeholder">Output will appear here after you click ▶ Run</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 4. Vision Transformer ─────────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">4</div>
+      <h2>The encoder: Vision Transformer (ViT)</h2>
+    </div>
+
+    <p>
+      The encoder model we use in this course is a <strong>Vision Transformer (ViT)</strong>,
+      introduced in 2021. It adapts the Transformer architecture from NLP to images by treating
+      an image as a sequence of small <em>patches</em>, similar to how text is treated as
+      a sequence of tokens.
+    </p>
+
+    <figure>
+      <img src="pptx_images/slide_18_img_01.png"
+           alt="ViT patching: original cat image split into a 3×3 grid of patches, then flattened into a sequence"
+           style="max-width: 620px;" />
+      <figcaption>
+        Step 1 of ViT: the image is divided into fixed-size patches (e.g. 16×16 pixels),
+        which are flattened and fed into the Transformer encoder as a sequence.
+        (Figure from <em>Hands-On Large Language Models</em>, Alammar &amp; Grootendorst, O'Reilly 2024)
+      </figcaption>
+    </figure>
+
+    <ol class="steps">
+      <li>Split the image into a grid of equal-size patches (e.g. 14×14 patches for a 224×224 image).</li>
+      <li>Flatten each patch and project it to an embedding dimension (e.g. 768).</li>
+      <li>Add <em>positional embeddings</em> so the model knows where each patch came from.</li>
+      <li>Pass the sequence through a standard Transformer encoder (multi-head self-attention + MLP layers).</li>
+      <li>Use the output vector of a special <code>[CLS]</code> token as the image embedding.</li>
+    </ol>
+
+    <figure>
+      <img src="pptx_images/slide_22_img_01.png"
+           alt="Full ViT architecture: patch embedding, Transformer encoder blocks, MLP head"
+           style="max-width: 680px;" />
+      <figcaption>
+        The full ViT architecture. The <code>[CLS]</code> token aggregates information from all patches
+        and its final representation is used as the global image embedding.
+        (Dosovitskiy et al., 2021)
+      </figcaption>
+    </figure>
+
+    <div class="box">
+      <strong>ViT vs CNN:</strong> Convolutional Neural Networks (CNNs) process images through local
+      receptive fields layer by layer. ViT uses global self-attention from the very first layer —
+      every patch can attend to every other patch — which gives it a better understanding of long-range
+      relationships within an image.
+    </div>
+  </section>
+
+  <!-- ── 5. CLIP ────────────────────────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">5</div>
+      <h2>CLIP: aligning images and text</h2>
+    </div>
+
+    <p>
+      <strong>CLIP</strong> (Contrastive Language–Image Pre-training), released by OpenAI in 2021,
+      goes one step further: it trains an image encoder and a text encoder <em>together</em>,
+      so that an image of a dog and the text "a photo of a dog" end up at the same location
+      in the shared latent space.
+    </p>
+
+    <figure>
+      <img src="pptx_images/slide_35_img_01.png"
+           alt="CLIP contrastive pre-training diagram from the original paper"
+           style="max-width: 700px;" />
+      <figcaption>
+        CLIP is trained with <em>contrastive learning</em>: matching image–text pairs are pulled
+        together; mismatched pairs are pushed apart. Trained on 400 million image–text pairs
+        scraped from the internet.
+        (Radford et al., OpenAI, 2021)
+      </figcaption>
+    </figure>
+
+    <p>
+      Because images and text share a latent space, CLIP enables:
+    </p>
+
+    <div class="pill-row">
+      <span class="pill">Zero-shot image classification</span>
+      <span class="pill">Text-to-image search</span>
+      <span class="pill">Image-to-text retrieval</span>
+      <span class="pill">Semantic image similarity</span>
+      <span class="pill">Cross-modal RAG</span>
+    </div>
+
+    <div class="box">
+      <strong>Projection layer:</strong> CLIP's image encoder produces 768-dimensional vectors while
+      the text encoder produces 512-dimensional vectors. A learned linear <em>projection layer</em>
+      maps both into the same shared 512-dimensional space so they can be directly compared with
+      cosine similarity.
+    </div>
+
+    <!-- EXERCISE B: real CLIP vectors -->
+    <div class="editor-wrap" id="editor-clip">
+      <div class="editor-header">
+        <span class="badge">Exercise 2</span>
+        Apple vs apple vs elephant — using real CLIP embeddings
+      </div>
+      <div class="editor-hint">
+        The 25 pre-computed CLIP embeddings from the lecture dataset are already loaded.
+        Available: <code>embeddings</code> (numpy 25×512), <code>labels</code>, <code>filenames</code>, <code>np</code>.
+      </div>
+      <div class="editor-body">
+        <div class="editor-left">
+          <textarea class="editor-ta" id="ta-clip">import numpy as np
+
+def cosine_similarity(a, b):
+    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+# Look up real CLIP vectors by filename
+i_apple1   = filenames.index("apple1.jpg")
+i_apple2   = filenames.index("apple2.jpg")
+i_elephant = filenames.index("elephant1.jpg")
+
+sim_aa = cosine_similarity(embeddings[i_apple1], embeddings[i_apple2])
+sim_ae = cosine_similarity(embeddings[i_apple1], embeddings[i_elephant])
+
+# Normalize to [0, 1]  (same as the notebook: (sim + 1) / 2)
+print(f"apple1 vs apple2:    {(sim_aa + 1) / 2:.4f}")
+print(f"apple1 vs elephant1: {(sim_ae + 1) / 2:.4f}")
+
+# What do you notice?
+# Try other pairs: banana vs orange, face vs elephant, ...</textarea>
+          <div class="editor-run-row">
+            <button class="run-btn" onclick="runEditor('clip')">▶ Run</button>
+            <span class="run-status" id="status-clip"></span>
+          </div>
+        </div>
+        <div class="editor-output" id="out-clip">
+          <span class="out-placeholder">Output will appear here after you click ▶ Run</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 6. Applications ───────────────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">6</div>
+      <h2>Practical applications</h2>
+    </div>
+
+    <p>Once images are stored as embedding vectors, a range of powerful applications become possible:</p>
+
+    <ol class="steps">
+      <li>
+        <div>
+          <strong>Similarity search</strong> — Given a query image, find the most similar images
+          in a dataset by computing cosine similarity between the query embedding and all stored
+          embeddings.
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>Dimensionality reduction &amp; visualisation</strong> — Use PCA, t-SNE, or UMAP
+          to reduce 512-dimensional embeddings to 2D and plot them. Clusters reveal semantic
+          groupings — all face images together, all landscapes together.
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>Vector databases</strong> — Tools like <strong>FAISS</strong> (Facebook AI
+          Similarity Search) store millions of embedding vectors and support extremely fast
+          approximate nearest-neighbour (ANN) search without comparing every pair.
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>Retrieval-Augmented Generation (RAG)</strong> — Embed a document corpus; at
+          query time retrieve the most relevant chunks and pass them to an LLM as context.
+          The same principle works with images.
+        </div>
+      </li>
+    </ol>
+
+    <!-- EXERCISE C: similarity search -->
+    <div class="editor-wrap" id="editor-search">
+      <div class="editor-header">
+        <span class="badge">Exercise 3</span>
+        Similarity search — find the most similar images to face1
+      </div>
+      <div class="editor-hint">
+        Compute cosine similarity of <code>face1.jpg</code> against all 25 images and print the top 3.
+        Then extend it: find the <em>least</em> similar image in the dataset.
+      </div>
+      <div class="editor-body">
+        <div class="editor-left">
+          <textarea class="editor-ta" id="ta-search">import numpy as np
+
+def cosine_similarity(a, b):
+    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+# Query: face1.jpg
+query_idx = filenames.index("face1.jpg")
+query_vec = embeddings[query_idx]
+
+# Compute similarity against every image
+scores = {}
+for i in range(len(filenames)):
+    sim = cosine_similarity(query_vec, embeddings[i])
+    scores[filenames[i]] = (sim + 1) / 2   # normalize to [0, 1]
+
+sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+
+print("Top 3 most similar to face1.jpg:")
+for name, score in sorted_scores[:3]:
+    print(f"  {name:20s}  {score:.4f}")
+
+# Exercise: find the LEAST similar image
+# Hint: use sorted_scores[-1]
+print("\nLeast similar to face1.jpg:")
+name, score = sorted_scores[-1]
+print(f"  {name:20s}  {score:.4f}")</textarea>
+          <div class="editor-run-row">
+            <button class="run-btn" onclick="runEditor('search')">▶ Run</button>
+            <span class="run-status" id="status-search"></span>
+          </div>
+        </div>
+        <div class="editor-output" id="out-search">
+          <span class="out-placeholder">Output will appear here after you click ▶ Run</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXERCISE D: PCA -->
+    <div class="editor-wrap" id="editor-pca">
+      <div class="editor-header">
+        <span class="badge">Exercise 4</span>
+        Visualise embeddings with PCA — 512 dimensions → 2D scatter
+      </div>
+      <div class="editor-hint">
+        Run PCA on all 25 CLIP embeddings and plot them. Do similar images cluster together?
+        Try changing <code>query = "face1.jpg"</code> to another image and see where it lands.
+      </div>
+      <div class="editor-body">
+        <div class="editor-left">
+          <textarea class="editor-ta" id="ta-pca">import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+
+# Reduce 512 dimensions to 2
+pca = PCA(n_components=2)
+emb_2d = pca.fit_transform(embeddings)
+
+# Colour map for the 5 categories
+categories = list(dict.fromkeys(labels))   # unique, preserving order
+palette    = ['#e63946','#2196F3','#4CAF50','#FF9800','#9C27B0']
+cmap = {cat: col for cat, col in zip(categories, palette)}
+
+fig, ax = plt.subplots(figsize=(7, 5))
+for i, (x, y) in enumerate(emb_2d):
+    cat = labels[i]
+    ax.scatter(x, y, color=cmap[cat], s=70, zorder=3, alpha=0.9)
+    ax.annotate(filenames[i].replace('.jpg',''), (x, y),
+                fontsize=7, ha='center', va='bottom',
+                textcoords='offset points', xytext=(0, 5), color='#333')
+
+# Legend
+for cat, col in cmap.items():
+    ax.scatter([], [], color=col, label=cat, s=55)
+ax.legend(fontsize=9, framealpha=0.9)
+ax.set_title("CLIP embeddings visualised with PCA  (25 images → 2D)")
+ax.set_xlabel("Principal Component 1")
+ax.set_ylabel("Principal Component 2")
+ax.grid(True, alpha=0.25)
+plt.tight_layout()
+plt.show()
+print("Explained variance:", [f"{v:.1%}" for v in pca.explained_variance_ratio_])</textarea>
+          <div class="editor-run-row">
+            <button class="run-btn" onclick="runEditor('pca')">▶ Run</button>
+            <span class="run-status" id="status-pca"></span>
+          </div>
+        </div>
+        <div class="editor-output" id="out-pca" style="flex: 0 0 46%; min-height:300px;">
+          <span class="out-placeholder">Output will appear here after you click ▶ Run</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 7. End-to-end workflow ───────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">7</div>
+      <h2>End-to-end workflow</h2>
+    </div>
+
+    <p>Putting it all together, a typical image similarity search pipeline looks like this:</p>
+
+    <div style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:0; margin:28px 0;">
+      <div style="background:var(--light); border:2px solid var(--border); border-radius:10px; padding:16px 18px; text-align:center; min-width:120px; max-width:140px;">
+        <div style="font-size:1.6rem;">🖼️</div>
+        <div style="font-size:0.82rem; font-weight:700; margin-top:6px; color:var(--navy);">Image dataset</div>
+      </div>
+      <div style="font-size:1.4rem; color:var(--blue); padding:0 8px;">→</div>
+      <div style="background:var(--light); border:2px solid var(--border); border-radius:10px; padding:16px 18px; text-align:center; min-width:120px; max-width:140px;">
+        <div style="font-size:1.6rem;">🤖</div>
+        <div style="font-size:0.82rem; font-weight:700; margin-top:6px; color:var(--navy);">CLIP ViT encoder</div>
+      </div>
+      <div style="font-size:1.4rem; color:var(--blue); padding:0 8px;">→</div>
+      <div style="background:var(--light); border:2px solid var(--border); border-radius:10px; padding:16px 18px; text-align:center; min-width:120px; max-width:140px;">
+        <div style="font-size:1.6rem;">📐</div>
+        <div style="font-size:0.82rem; font-weight:700; margin-top:6px; color:var(--navy);">512-dim vectors</div>
+      </div>
+      <div style="font-size:1.4rem; color:var(--blue); padding:0 8px;">→</div>
+      <div style="background:var(--light); border:2px solid var(--border); border-radius:10px; padding:16px 18px; text-align:center; min-width:120px; max-width:140px;">
+        <div style="font-size:1.6rem;">🗄️</div>
+        <div style="font-size:0.82rem; font-weight:700; margin-top:6px; color:var(--navy);">FAISS index</div>
+      </div>
+      <div style="font-size:1.4rem; color:var(--blue); padding:0 8px;">→</div>
+      <div style="background:var(--accent); border:2px solid var(--blue); border-radius:10px; padding:16px 18px; text-align:center; min-width:120px; max-width:140px;">
+        <div style="font-size:1.6rem;">🔍</div>
+        <div style="font-size:0.82rem; font-weight:700; margin-top:6px; color:var(--navy);">Similarity search</div>
+      </div>
+    </div>
+
+    <div class="box">
+      <strong>In the notebook</strong> you implement each step: compute cosine similarity between
+      two images, search a 25-image dataset, visualise embeddings with PCA, and store them in a
+      FAISS vector database.
+    </div>
+  </section>
+
+  <!-- ── Key terms ─────────────────────────────────────────── -->
+  <section>
+    <div class="section-header">
+      <div class="section-number">✦</div>
+      <h2>Key terms at a glance</h2>
+    </div>
+
+    <table style="width:100%; border-collapse:collapse; font-size:0.92rem;">
+      <thead>
+        <tr style="background:var(--navy); color:var(--white);">
+          <th style="padding:10px 16px; text-align:left; border-radius:6px 0 0 0;">Term</th>
+          <th style="padding:10px 16px; text-align:left; border-radius:0 6px 0 0;">Definition</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="background:var(--white);">
+          <td style="padding:10px 16px; font-weight:600; border-bottom:1px solid var(--border);">Embedding</td>
+          <td style="padding:10px 16px; border-bottom:1px solid var(--border);">A fixed-length vector representation of data learned by a neural network.</td>
+        </tr>
+        <tr style="background:var(--light);">
+          <td style="padding:10px 16px; font-weight:600; border-bottom:1px solid var(--border);">Latent space</td>
+          <td style="padding:10px 16px; border-bottom:1px solid var(--border);">The abstract high-dimensional space in which embeddings live; similar items are nearby.</td>
+        </tr>
+        <tr style="background:var(--white);">
+          <td style="padding:10px 16px; font-weight:600; border-bottom:1px solid var(--border);">Cosine similarity</td>
+          <td style="padding:10px 16px; border-bottom:1px solid var(--border);">A metric that measures the angle between two vectors; 1 = identical, 0 = unrelated.</td>
+        </tr>
+        <tr style="background:var(--light);">
+          <td style="padding:10px 16px; font-weight:600; border-bottom:1px solid var(--border);">Vision Transformer (ViT)</td>
+          <td style="padding:10px 16px; border-bottom:1px solid var(--border);">An image encoder that applies the Transformer architecture to sequences of image patches.</td>
+        </tr>
+        <tr style="background:var(--white);">
+          <td style="padding:10px 16px; font-weight:600; border-bottom:1px solid var(--border);">CLIP</td>
+          <td style="padding:10px 16px; border-bottom:1px solid var(--border);">OpenAI's model that trains an image encoder and text encoder to share the same latent space.</td>
+        </tr>
+        <tr style="background:var(--light);">
+          <td style="padding:10px 16px; font-weight:600; border-bottom:1px solid var(--border);">PCA</td>
+          <td style="padding:10px 16px; border-bottom:1px solid var(--border);">Principal Component Analysis — reduces many dimensions to 2–3 for visualisation.</td>
+        </tr>
+        <tr style="background:var(--white);">
+          <td style="padding:10px 16px; font-weight:600;">FAISS</td>
+          <td style="padding:10px 16px;">Facebook AI Similarity Search — a library for fast nearest-neighbour search over large sets of vectors.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+</main>
+
+<hr />
+<footer>
+  Master Applied AI · Hogeschool van Amsterdam · Michiel Bontenbal &amp; Rick van Kersbergen · 2025–2026
+  <br/>
+  <span style="font-size:0.75rem; opacity:0.7;">
+    Live Python exercises powered by <a href="https://pyodide.org" target="_blank" style="color:inherit;">Pyodide</a>
+    (CPython in WebAssembly). Embeddings computed with CLIP ViT-B/32.
+  </span>
+</footer>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCRIPTS
+     ══════════════════════════════════════════════════════════════ -->
+
+<!-- CodeMirror 5 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.js"
+        crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/python/python.min.js"
+        crossorigin="anonymous"></script>
+
+<script>
+/* ── Editor registry ─────────────────────────────────────────── */
+const EDITORS = {};   // id → CodeMirror instance
+
+// Initialise all CodeMirror instances from <textarea> elements
+document.querySelectorAll('textarea.editor-ta').forEach(ta => {
+  const id = ta.id.replace('ta-', '');
+  const cm = CodeMirror.fromTextArea(ta, {
+    mode:        'python',
+    lineNumbers: true,
+    indentUnit:  4,
+    tabSize:     4,
+    indentWithTabs: false,
+    viewportMargin: Infinity,
+    lineWrapping: false,
+    extraKeys: { Tab: cm => cm.execCommand('indentMore') },
+  });
+  cm.getWrapperElement().style.flex = '1';
+  cm.getWrapperElement().style.overflow = 'auto';
+  EDITORS[id] = cm;
+});
+
+/* ── Pyodide lazy-load ───────────────────────────────────────── */
+let _pyodide       = null;     // the loaded Pyodide instance
+let _pyodidePromise = null;    // in-flight load promise (dedup multiple clicks)
+
+async function getPyodide() {
+  if (_pyodide) return _pyodide;
+  if (_pyodidePromise) return _pyodidePromise;
+
+  _pyodidePromise = (async () => {
+    // Dynamically inject pyodide.js (avoids blocking page load with a 6 MB script)
+    await new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js';
+      s.onload  = resolve;
+      s.onerror = () => reject(new Error('Failed to load Pyodide from CDN. Check your internet connection.'));
+      document.head.appendChild(s);
+    });
+
+    const py = await loadPyodide({
+      indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/',
+    });
+
+    // Load scientific packages
+    await py.loadPackage(['numpy', 'matplotlib', 'scikit-learn']);
+
+    // Set up Matplotlib in non-interactive Agg mode (required in WebAssembly)
+    await py.runPythonAsync(`
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import sys, io, base64, json
+`);
+
+    // Inject the pre-computed CLIP embeddings as numpy arrays
+    py.globals.set('_emb_json', JSON.stringify(window.CLIP_EMBEDDINGS));
+    await py.runPythonAsync(`
+import json, numpy as np
+_records   = json.loads(_emb_json)
+embeddings = np.array([r['vector'] for r in _records], dtype='float32')
+labels     = [r['label']    for r in _records]
+filenames  = [r['file']     for r in _records]
+del _emb_json, _records
+`);
+
+    _pyodide = py;
+    return py;
+  })();
+
+  return _pyodidePromise;
+}
+
+/* ── Run a single editor ─────────────────────────────────────── */
+async function runEditor(id) {
+  const btn    = document.querySelector(`#editor-${id} .run-btn`);
+  const status = document.getElementById(`status-${id}`);
+  const outEl  = document.getElementById(`out-${id}`);
+  const cm     = EDITORS[id];
+
+  btn.disabled = true;
+  outEl.innerHTML = '';
+
+  try {
+    // First run: load Pyodide + packages (can take 10–20 s on first visit)
+    if (!_pyodide) {
+      status.textContent = 'Loading Python… (first run only, ~15 s)';
+    } else {
+      status.textContent = 'Running…';
+    }
+
+    const py = await getPyodide();
+    status.textContent = 'Running…';
+
+    const code = cm.getValue();
+
+    // Redirect stdout so we can capture print() output
+    py.runPython(`
+import sys, io
+sys.stdout = io.StringIO()
+`);
+
+    // Run the student's code
+    await py.runPythonAsync(code);
+
+    // Collect print output
+    const stdout = py.runPython('sys.stdout.getvalue()');
+
+    // Collect any matplotlib figures
+    const figsB64 = py.runPython(`
+import matplotlib.pyplot as plt, io as _io, base64 as _b64
+_figs = []
+for _fn in plt.get_fignums():
+    _buf = _io.BytesIO()
+    plt.figure(_fn).savefig(_buf, format='png', bbox_inches='tight', dpi=110)
+    _buf.seek(0)
+    _figs.append(_b64.b64encode(_buf.read()).decode())
+plt.close('all')
+_figs
+`).toJs();
+
+    // Render output
+    if (stdout.trim()) {
+      const pre = document.createElement('span');
+      pre.textContent = stdout;
+      outEl.appendChild(pre);
+    }
+    for (const b64 of figsB64) {
+      const wrap = document.createElement('div');
+      wrap.className = 'out-fig';
+      const img = document.createElement('img');
+      img.src = 'data:image/png;base64,' + b64;
+      img.alt = 'matplotlib figure';
+      wrap.appendChild(img);
+      outEl.appendChild(wrap);
+    }
+    if (!stdout.trim() && figsB64.length === 0) {
+      const msg = document.createElement('span');
+      msg.style.color = '#6fa8c8';
+      msg.style.fontStyle = 'italic';
+      msg.textContent = '(no output)';
+      outEl.appendChild(msg);
+    }
+
+    status.textContent = '✓ Done';
+
+  } catch (err) {
+    const errSpan = document.createElement('span');
+    errSpan.className = 'out-err';
+    // Show a clean Python traceback if available
+    errSpan.textContent = err.message || String(err);
+    outEl.appendChild(errSpan);
+    status.textContent = '✗ Error';
+  } finally {
+    // Always restore stdout
+    if (_pyodide) {
+      try { _pyodide.runPython('import sys; sys.stdout = sys.__stdout__'); } catch (_) {}
+    }
+    btn.disabled = false;
+  }
+}
+</script>
+
+</body>
+</html>
